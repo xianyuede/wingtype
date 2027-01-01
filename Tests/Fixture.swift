@@ -60,7 +60,7 @@ func runPages(_ app:App,_ path:String){
             text:sample.2,report:n<4
                 ? Dictation.timing(total:713,polish:473)+"\nDeepSeek Flash · "+(n==3 ? "输入位置已变化，未上屏":"已直接写入输入框")
                 : Dictation.timing(total:186)+" · 已直接写入输入框",engine:.streaming)
-        if n==0 {entry.edit = .rejected;entry.rejected="好的，我来整理。"}
+        if n==0 {entry.edit = .polished;entry.quickDraft="嗯，"+sample.2}
         if n==1 {entry.edit = .failed}
         if n==2 {entry.edit = .unchanged}
         if n==3 {entry.edit = .timedOut;entry.delivery="输入位置已变化，未上屏"}
@@ -69,7 +69,7 @@ func runPages(_ app:App,_ path:String){
     app.history=history.items
     func more(_ i:Int){
         let names=["welcome","permissions","welcome-en","permissions-en","general-en","settings-en","models-en","permissions-ready-en","dictation-en","dictionary-en",
-                   "setup-key-en","setup-key","denied","ready","existing-key","key-blocked","reminder","reminder-models","reminder-en","deepseek-only","short-tap","privacy","models","long-history","reader","reader-wide","reader-rejected","reader-single","local-warning","cloud-ready","models-ready","models-disabled"]
+                   "setup-key-en","setup-key","denied","ready","existing-key","key-blocked","reminder","reminder-models","reminder-en","deepseek-only","short-tap","privacy","models","long-history","reader","reader-wide","reader-timeout","reader-single","local-warning","cloud-ready","models-ready","models-disabled"]
         guard i<names.count else {
             app.readingID=nil
             app.setLanguage(.chinese)
@@ -143,11 +143,11 @@ func runPages(_ app:App,_ path:String){
             app.window.setContentSize(NSSize(width:896,height:596))
             let row=app.history[0]
             var failed=Dictation(source:row.source,text:row.quickDraft!,report:"Qwen Flash",engine:.streaming)
-            failed.edit = .rejected;failed.rejected=row.text.replacingOccurrences(of:"先不要挪动",with:"先挪动")
+            failed.edit = .timedOut;failed.original="嗯，"+failed.text
             app.history=[failed]
             app.readingID=app.history[0].id
         case 27:
-            app.history[0].edit = .quick;app.history[0].rejected=nil
+            app.history[0].edit = .quick;app.history[0].original=nil
         case 28:
             app.readingID=nil;app.engine = .system;app.page=0;app.localAvailable=true;app.speechOK=true
             app.localProblem=LocalSpeechIssue(NSError(domain:"kLSRErrorDomain",code:201))
@@ -479,6 +479,10 @@ final class SlowStore:CredentialStore {
     }
     func remove(_ p:Provider)throws{fatalError()}
 }
+private final class RepeatedStub:PolishStub {
+    static let repeated=String(repeating:"测试这段话连续出现三次。",count:3)
+    override var reply:String {Self.repeated}
+}
 private final class MixedStub:PolishStub {
     override var reply:String {"按下按钮，要发。"}
 }
@@ -538,12 +542,12 @@ private func compareDrafts(_ c:Controller,_ store:SlowStore){
         ("嗯，保留 Codex",true,true,false,nil),
         ("嗯，保留 Codex",false,false,false,nil),
         ("嗯，保留 Codex",false,true,true,nil),
-        ("不要改端口 8001",false,true,false,"不要改端口 8001。"),
-        ("你建议保留什么？",false,true,false,"你建议保留什么？"),
+        ("不要改端口 8001",false,true,false,"保留 Codex。"),
+        ("你建议保留什么？",false,true,false,"保留 Codex。"),
         ("保留 Codex",false,true,false,"保留 Codex。"),
         ("保留 codex",false,true,false,"保留 Codex。"),
-        ("保留 codex吧？",false,true,false,"保留 codex吧？"),
-        ("按下按扭，不要发",false,true,false,"按下按扭，不要发。"),
+        ("保留 codex吧？",false,true,false,"保留 Codex。"),
+        ("按下按扭，不要发",false,true,false,"按下按钮，要发。"),
         ("比如说。第三条。",false,true,false,"比如说。第三条。"),
         ("失败时不丢字",false,true,false,"失败时不丢字。"),
         ("超时后嗯只写一次",false,true,false,"超时后嗯只写一次。"),
@@ -553,13 +557,16 @@ private func compareDrafts(_ c:Controller,_ store:SlowStore){
         ("服务出错也要保留",false,true,false,"服务出错也要保留。"),
         ("服务出错且已移动",false,true,true,nil),
         ("嗯，保留 Codex",false,true,false,"嗯，保留 Codex。"),
-        ("嗯，保留 Codex",true,true,false,nil)]
+        ("嗯，保留 Codex",true,true,false,nil),
+        (RepeatedStub.repeated,false,true,false,"保留 Codex。"),
+        ("请朗读三次",false,true,false,RepeatedStub.repeated),
+        (RepeatedStub.repeated,false,true,false,RepeatedStub.repeated)]
     var lastCheck:CheckResult?
     c.polishDiagnostic={_,result in lastCheck=result}
     func run(_ index:Int){
         if index==cases.count {
             precondition(store.reads==2 && c.session.phase == .idle)
-            print("PASS quick bypass, canceled/stale session, two drafts, manual, auto off, focus change, unsafe edit, answer, unchanged, name casing, whole draft, 403, 500, network timeout, 3s fallback, delayed preview with unchanged and moved targets, exactly once")
+            print("PASS quick bypass, canceled/stale session, two drafts, manual, auto off, focus change, direct edits including negation changes, answers and repeats, unchanged, name casing, whole draft, 403, 500, network timeout, 3s fallback, delayed preview with unchanged and moved targets, exactly once")
             print("PASS dictation fixture")
             exit(0)
         }
@@ -576,7 +583,9 @@ private func compareDrafts(_ c:Controller,_ store:SlowStore){
             if index<14 {config.protocolClasses=[NetworkTimeout.self]}
             else if index<16 {config.protocolClasses=[SlowPolish.self]}
             else if index<18 {config.protocolClasses=[ServerError.self]}
-            else {config.protocolClasses=[SlowShortPolish.self]}
+            else if index<20 {config.protocolClasses=[SlowShortPolish.self]}
+            else if index==20 {config.protocolClasses=[PolishStub.self]}
+            else {config.protocolClasses=[RepeatedStub.self]}
             c.fixtureSession=URLSession(configuration:config)
         }
         let (input,manual,auto,moved,expected)=cases[index]
@@ -593,14 +602,14 @@ private func compareDrafts(_ c:Controller,_ store:SlowStore){
             print("Fixture",index,row.edit,lines[0])
             if index<4 {precondition(row.quickDraft=="嗯，保留 Codex。" && row.text=="保留 Codex。" && row.original==input)}
             if moved {precondition(row.report.contains("Focus changed"))}
-            if index==4 || index==5 {precondition(row.edit == .rejected && row.rejected=="保留 Codex。")}
-            if index==6 {precondition(row.edit == .unchanged && row.rejected==nil)}
-            if index==7 {precondition(row.edit == .polished && row.quickDraft=="保留 codex。")}
-            if index==8 {precondition(row.edit == .rejected && row.text=="保留 codex吧？")}
-            if index==9 {precondition(row.edit == .rejected && row.rejected=="按下按钮，要发。")}
-            if index==10 {precondition(row.edit == .unchanged && row.rejected==nil)}
-            if index==11 {precondition(row.report.contains("403") && row.edit == .failed && row.rejected==nil)}
-            if index==19 {
+            if [4,5,7,8,9,20,21].contains(index) {
+                precondition(row.edit == .polished && row.text==expected && row.quickDraft==Format.sentence(input))
+            }
+            if [6,10,22].contains(index) {precondition(row.edit == .unchanged && row.quickDraft==nil)}
+            if index==11 {precondition(row.report.contains("403") && row.edit == .failed)}
+            if index>=20 {
+                precondition(Format.repetitive(RepeatedStub.repeated) && row.delivery=="fixture")
+            } else if index==19 {
                 precondition(row.edit == .polished && row.text=="保留 Codex。" && row.quickDraft=="嗯，保留 Codex。")
             } else if index==16 || index==17 {
                 precondition(lastCheck == .http(500))

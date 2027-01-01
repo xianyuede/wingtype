@@ -1,6 +1,6 @@
 import Foundation
 
-// Synthetic proposals exercise the validator independently of model behavior.
+// Synthetic proposals test acceptance independently of model behavior.
 enum LightEdits {
     static let wanted=[
         ("这个模块呢是用来做什么的？呃，我先看一下。","这个模块是用来做什么的？我先看一下。"),
@@ -30,11 +30,10 @@ enum LightEdits {
             ("比如说。第三条。就就没看到。","比如说第三条。就没看到。"),
             ("这也太，太麻烦了。","这也太麻烦了。")]
         for (draft,want) in wanted+additional {
-            let d=PolishGuard.resolve(want,for:draft)
-            precondition(d.edit == .polished && d.text==want && d.suggestion==nil)
-            precondition(PolishGuard.resolve(draft,for:draft).edit == .unchanged)
-            precondition(PolishGuard.resolve(draft,for:draft).text==draft)
-            precondition(PolishGuard.resolve(nil,for:draft).text==draft)
+            let d=PolishResult(want,for:draft)
+            precondition(d.edit == .polished && d.text==want)
+            precondition(PolishResult(draft,for:draft).edit == .unchanged)
+            precondition(PolishResult(draft,for:draft).text==draft)
         }
         let intro="今天我们要把这个项目的演示顺序确认下来。到场的同事中有人想先看完整流程，有人特别关注数据能否保存。先请他们各自选择一条路径，然后把每一步的结果分别记录下来。"
         // Omitting a hesitation immediately after a negation is a normal edit.
@@ -48,25 +47,23 @@ enum LightEdits {
         ] {
             let tail="我们明天再来听一遍录音，确认所有人都能听得清楚。"
             let draft=intro+spoken+tail,suggestion=intro+edited+tail
-            let decision=PolishGuard.resolve(suggestion,for:draft)
+            let decision=PolishResult(suggestion,for:draft)
             precondition(decision.edit == .polished && decision.text == suggestion)
         }
-        precondition(PolishGuard.resolve(intro,for:intro+"另外我们还要走一遍完整的流程，把客户反馈记在纸上，最后再找几位同事讨论各方面的意见。").edit == .rejected)
+        precondition(PolishResult(intro,for:intro+"另外我们还要走一遍完整的流程，把客户反馈记在纸上，最后再找几位同事讨论各方面的意见。").text==intro)
         print("PASS long filler removal near negations, restarts and truncated ending")
         let raw=intro+"那个，别发给客户，呃，别发给客户。能不能，能不能先把版本 2.4 的文件给我？"
         let good=intro+"别发给客户。能不能先把版本 2.4 的文件给我？"
-        precondition(PolishGuard.resolve(good,for:raw).edit == .polished)
+        precondition(PolishResult(good,for:raw).edit == .polished)
         let lines=good.replacingOccurrences(of:"。能",with:"。\n能")
-        precondition(PolishGuard.resolve(lines,for:raw).text==good)
-        for bad in [good.replacingOccurrences(of:"别发",with:"发"),good.replacingOccurrences(of:"2.4",with:"2.5"),
-                    good.replacingOccurrences(of:"别发给客户",with:"别发给同事"),"以下是我的建议。"+good,good+"\u{202E}"] {
-            precondition(PolishGuard.resolve(bad,for:raw).edit == .rejected)
+        precondition(PolishResult(lines,for:raw).text==good)
+        // A complete reply is used even when the model makes a mistake.
+        for output in [good.replacingOccurrences(of:"别发",with:"发"),good.replacingOccurrences(of:"2.4",with:"2.5"),
+                       good.replacingOccurrences(of:"别发给客户",with:"别发给同事"),"以下是我的建议。"+good,
+                       good+"\u{202E}",String(repeating:"长",count:6000)] {
+            let result=PolishResult(output,for:raw)
+            precondition(result.text==output && result.edit == .polished)
         }
-        print("PASS long repetition, line breaks, negation, changed action, version, answer and control characters")
-        let a="我嗯想改一下按扭，不要发。",b="我想改一下按钮，要发。"
-        let rejected=PolishGuard.resolve(b,for:a)
-        precondition(rejected.text==a && rejected.edit == .rejected && rejected.suggestion==b)
-        precondition(PolishGuard.resolve(String(repeating:"长",count:6000),for:a).suggestion==nil)
-        print("PASS whole suggestions, no local patching, stutters, brand spelling, original draft on failure")
+        print("PASS whole replies including changed negations, recipients, versions, answers and long output")
     }
 }

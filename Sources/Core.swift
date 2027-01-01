@@ -251,14 +251,13 @@ struct DictationSource {
 }
 
 enum EditOutcome {
-    case quick, polished, unchanged, rejected, failed, timedOut
+    case quick, polished, unchanged, failed, timedOut
     var label:String {
         switch self {
         case .quick:return tr("快速","Quick")
         case .polished:return tr("AI 已润色","AI polished")
         case .unchanged:return tr("AI 未改动","AI unchanged")
         case .timedOut:return tr("润色超时 · 使用原稿","Polish timed out · Draft used")
-        case .rejected:return tr("AI 改动未采用 · 保留原稿","AI edit rejected · Draft kept")
         case .failed:return tr("润色失败 · 保留原稿","Polish failed · Draft kept")
         }
     }
@@ -279,7 +278,6 @@ struct Dictation:Identifiable {
     var quickDraft:String?=nil
     var original:String?=nil
     var edit:EditOutcome = .quick
-    var rejected:String?=nil
     var delivery:String?=nil
     var needsReview:Bool {report.contains("未完成") || report.contains("疑似重复") || report.contains("Incomplete · Review") || report.contains("Possible repeat · Review")}
     func matches(_ query:String)->Bool {

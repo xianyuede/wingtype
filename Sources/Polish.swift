@@ -90,6 +90,18 @@ enum TextModel:String,CaseIterable,Identifiable {
     }
 }
 
+// Only called for a complete, nonempty reply. Keep single-paragraph
+// formatting, and compare with the draft solely to label the history entry.
+struct PolishResult {
+    let text:String
+    let edit:EditOutcome
+
+    init(_ output:String,for draft:String) {
+        text=output.contains(where:{$0.isNewline || $0=="\t"}) ? Format.paragraph(output):output
+        edit=text==draft ? .unchanged:.polished
+    }
+}
+
 // Reuse connections, but never forward the transcript or bearer key on redirect.
 private final class TextTransport:NSObject,URLSessionTaskDelegate {
     static let shared:URLSession={

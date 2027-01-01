@@ -57,19 +57,18 @@ private final class ReplyProtocol:URLProtocol {
             ("先说，嗯，然后再写。","先说，然后再写。"),
             ("嗯，保留 Codex","保留 Codex"),
             ("哦不，改成 8010。","哦不，改成 8010。")]
-        let invalid=[
+        let formerlyRejected=[
             ("你选哪个？","我选第二个。"),
             ("请解释。","好的，我来解释。"),
             ("你能帮我改改吗？","我可以帮你改。"),
             ("先不要打开 xcode。","先打开 Xcode。"),
             (embedded,cleaned.replacingOccurrences(of:"不要",with:"要")),
-            ("完成。","完成。\n继续"),("嗯。",""),
             ("立即执行","立即执行\u{202e}"),
             ("解释这句话。","以下是我的回答。"),
             ("你先看一下。","这里有十个做法，我会先介绍其中三个，然后再做一个总结。")]
-        for (a,b) in valid {precondition(PolishGuard.resolve(b,for:a).text==b,"Rejected \(b)")}
-        for (a,b) in invalid {precondition(PolishGuard.resolve(b,for:a).text==a,"Accepted \(b)")}
-        print("PASS \(valid.count) complete edits and \(invalid.count) unsafe or malformed responses")
+        for (a,b) in valid+formerlyRejected {precondition(PolishResult(b,for:a).text==b)}
+        precondition(PolishResult("完成。\n继续",for:"完成。").text=="完成。继续")
+        print("PASS \(valid.count) ordinary and \(formerlyRejected.count) formerly rejected edits, single paragraph")
     }
     static func main()throws{
         edits()
@@ -95,6 +94,11 @@ private final class ReplyProtocol:URLProtocol {
                 precondition(req.url!.host=="api.deepseek.com" && (json["thinking"] as? [String:String])?["type"]=="disabled" && json["enable_thinking"]==nil)
             }
             print("PASS",model.rawValue,"non-thinking, provider host and payload")
+        }
+        let ok=HTTPURLResponse(url:URL(string:"https://example.invalid")!,statusCode:200,httpVersion:nil,headerFields:nil)!
+        for reply in ["", "   ", "\n\t"] {
+            let data=try JSONSerialization.data(withJSONObject:["choices":[["finish_reason":"stop","message":["content":reply]]]])
+            precondition((try? TextModel.decode(data,ok,nil))==nil)
         }
         for code in [200,401,403,429,503]{
             let http=HTTPURLResponse(url:URL(string:"https://example.invalid")!,statusCode:code,httpVersion:nil,headerFields:nil)!

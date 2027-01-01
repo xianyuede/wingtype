@@ -211,11 +211,6 @@ private struct HistoryRow:View {
                     }
                     Text(item.text).textSelection(.enabled).lineSpacing(5).font(.system(size:15))
                         .fixedSize(horizontal:false,vertical:true)
-                    if let rejected=item.rejected {
-                        DisclosureGroup(tr("未采用的 AI 建议 · 请核对","Rejected AI suggestion · Review first")){
-                            Text(verbatim:rejected).textSelection(.enabled).lineSpacing(4).fixedSize(horizontal:false,vertical:true)
-                        }.foregroundColor(.orange)
-                    }
                     Text(item.engine.title+"   ·   "+item.report).caption()
                         .fixedSize(horizontal:false,vertical:true)
                 }.padding(.leading,43).padding(.trailing,12).padding(.bottom,15)
@@ -231,7 +226,7 @@ private struct HistoryRow:View {
 }
 
 private extension Dictation {
-    var hasPair:Bool {rejected != nil || quickDraft != nil || original != nil}
+    var hasPair:Bool {quickDraft != nil || original != nil}
 }
 
 // The reader occupies the main window, preserving the search and scroll position underneath.
@@ -240,21 +235,11 @@ struct DictationReader:View {
     let copy:(String)->Void
     let close:()->Void
     @State private var size:CGFloat=16
-    private var suggested:Bool {item.rejected != nil}
-    private var reference:String? {
-        if suggested {return item.text}
-        return item.quickDraft ?? item.original
-    }
+    private var reference:String? {item.quickDraft ?? item.original}
     private var sourceTitle:String {
-        item.quickDraft == nil && !suggested ? tr("原始转写","Original"):tr("快速稿","Quick draft")
-    }
-    private var footnote:String {
-        guard let rejected=item.rejected else{return item.engine.title}
-        let why=PolishGuard.reason(rejected,for:item.text) ?? tr("请核对建议","Review suggested changes")
-        return why+tr(" · 已保留快速稿"," · Quick draft kept")
+        item.quickDraft == nil ? tr("原始转写","Original"):tr("快速稿","Quick draft")
     }
     private var resultTitle:String {
-        if suggested {return tr("AI 建议 · 未采用","AI suggestion · Not used")}
         if item.edit == .polished {return tr("AI 润色稿","AI polish")}
         return tr("听写结果","Dictation")
     }
@@ -300,11 +285,11 @@ struct DictationReader:View {
             }
             HStack(alignment:.top,spacing:14) {
                 if let reference {pane(sourceTitle,reference,Color(white:0.84))}
-                pane(resultTitle,item.rejected ?? item.text,suggested ? .orange:lime)
+                pane(resultTitle,item.text,lime)
             }
             HStack(spacing:8){
-                Image(systemName:suggested ? "exclamationmark.circle":"waveform")
-                Text(footnote)
+                Image(systemName:"waveform")
+                Text(item.engine.title)
                 Spacer()
                 Text(tr("Esc 返回","Esc to go back"))
             }.font(.system(size:12)).foregroundColor(subdued)

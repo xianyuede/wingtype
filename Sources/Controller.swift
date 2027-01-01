@@ -377,8 +377,8 @@ final class Controller {
         status(message)
         showRecovery(recovery,incomplete)
     }
-    private func store(_ text:String,_ label:String,quick:String?=nil,original:String?=nil,edit:EditOutcome = .quick,rejected:String?=nil,delivery:String?=nil){
-        results.insert(Dictation(source:origin,text:text,report:label,engine:engine,quickDraft:quick,original:original,edit:edit,rejected:rejected,delivery:delivery))
+    private func store(_ text:String,_ label:String,quick:String?=nil,original:String?=nil,edit:EditOutcome = .quick,delivery:String?=nil){
+        results.insert(Dictation(source:origin,text:text,report:label,engine:engine,quickDraft:quick,original:original,edit:edit,delivery:delivery))
         history(results.items)
     }
     func clear(){
@@ -428,28 +428,27 @@ final class Controller {
             job.run(model,text:text,workspace:workspace,credentials:credentials,budget:budget,session:transport){[weak self,weak job] result,ms in
                 guard let self,let job,self.session.valid(id),self.polishJob===job else{return}
                 let original=raw == text ? nil:raw
-                let decision:PolishGuard.Decision
+                let finalText:String
+                let edit:EditOutcome
                 let detail:String
                 switch result {
                 case .failure(let issue):
                     let timedOut=issue is PolishJob.Timeout || (issue as? URLError)?.code == .timedOut
                     self.polishDiagnostic(model,timedOut ? .timeout:.failure(issue.localizedDescription))
-                    decision=PolishGuard.Decision(text:text,edit:timedOut ? .timedOut:.failed)
+                    finalText=text
+                    edit=timedOut ? .timedOut:.failed
                     detail=issue is PolishJob.Timeout
                         ? tr("已等待润色 3 秒 · ","Waited 3s for polish · ")
                         : issue.localizedDescription+" · "
                 case .success(let output):
                     self.polishDiagnostic(model,.success)
-                    decision=PolishGuard.resolve(output,for:text)
-                    switch decision.edit {
-                    case .unchanged:detail=tr("AI 返回原文 · ","AI returned the draft · ")
-                    case .rejected:detail=tr("AI 改动未通过校验 · ","AI edit failed checks · ")
-                    default:detail=""
-                    }
+                    let polished=PolishResult(output,for:text)
+                    finalText=polished.text
+                    edit=polished.edit
+                    detail=edit == .unchanged ? tr("AI 返回原文 · ","AI returned the draft · "):""
                 }
-                self.commit(decision.text,quick:decision.text==text ? nil:text,original:original,
-                            note:model.title+" · "+detail,edit:decision.edit,rejected:decision.suggestion,ms:ms,
-                            failed:decision.edit == .failed || decision.edit == .timedOut)
+                self.commit(finalText,quick:edit == .polished ? text:nil,original:original,
+                            note:model.title+" · "+detail,edit:edit,ms:ms)
             }
             return
         }
@@ -459,10 +458,11 @@ final class Controller {
 
     // One terminal transition for quick, accepted and fallback drafts. Retire
     // the session before calling out to Accessibility or notifying observers.
-    private func commit(_ text:String,quick:String?=nil,original:String?=nil,note:String="",edit:EditOutcome = .quick,rejected:String?=nil,ms:Int=0,failed:Bool=false){
+    private func commit(_ text:String,quick:String?=nil,original:String?=nil,note:String="",edit:EditOutcome = .quick,ms:Int=0){
         guard session.phase == .finishing else{return}
         let write=auto && !manual ? insert:nil
-        let review=Format.repetitive(text) || (quick.map(Format.repetitive) ?? false)
+        // Repetition detection only applies to unpolished speech recognition.
+        let review=edit != .polished && edit != .unchanged && Format.repetitive(text)
         reset()
         guard !text.isEmpty else{alert(tr("没有识别到文字","No speech detected"));return}
         let delivery:InsertionResult=review ? .withheld(tr("疑似重复，请核对","Possible repeat · Review"))
@@ -471,7 +471,7 @@ final class Controller {
         let lapse=Int(max(0,(clock-ended)*1000))
         let timing=Dictation.timing(total:lapse,polish:edit == .quick ? nil:ms)
         let report=timing+(edit == .quick ? " · ":"\n")+note+outcome
-        store(text,report,quick:quick,original:original,edit:edit,rejected:rejected,delivery:outcome)
+        store(text,report,quick:quick,original:original,edit:edit,delivery:outcome)
         let message=edit == .quick ? "\(lapse) ms · "+outcome:edit.label+" · "+outcome
         switch delivery {
         case .sent:alert(message)

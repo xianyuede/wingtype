@@ -262,7 +262,7 @@ struct ProviderSheet:View {
         if probe != nil {m.cancelCheck()}
         reading=nil;manualCheck=nil;textJob?.cancel();textJob=nil;phase=""
     }
-    private func testText(_ text:TextModel,batch:Bool=false,long:Bool=false,times:[Int]=[],fallbacks:Int=0,changed:Int=0){
+    private func testText(_ text:TextModel,batch:Bool=false,long:Bool=false,times:[Int]=[],changed:Int=0){
         guard canUse,text.provider==provider else{return}
         let job=PolishJob()
         textJob=job;phase=tr("正在测试润色…","Testing text model…")
@@ -276,17 +276,14 @@ struct ProviderSheet:View {
             switch result {
             case .success(let value):
                 let elapsed=times+[ms]
-                let draft=samples[times.count]
-                let decision=PolishGuard.resolve(value,for:draft)
-                let used=decision.edit == .polished
-                let count=fallbacks+(!used && value != draft ? 1:0)
-                let edits=changed+(used ? 1:0)
+                let polished=PolishResult(value,for:sample)
+                let edits=changed+(polished.edit == .polished ? 1:0)
                 if batch && elapsed.count<samples.count && !m.busy {
-                    testText(text,batch:true,long:long,times:elapsed,fallbacks:count,changed:edits)
+                    testText(text,batch:true,long:long,times:elapsed,changed:edits)
                     return
                 }
-                let summary=batch ? (long ? tr("长段 · ","Long · "):"")+TextModel.summary(elapsed)+tr(" · AI 修改 \(edits) · 未采用 \(count)"," · Edited \(edits) · Rejected \(count)") :
-                    "\(ms) ms · "+decision.edit.label+" · "+decision.text
+                let summary=batch ? (long ? tr("长段 · ","Long · "):"")+TextModel.summary(elapsed)+tr(" · AI 修改 \(edits)"," · Edited \(edits)") :
+                    "\(ms) ms · "+polished.edit.label+" · "+polished.text
                 m.textReports[text]=App.Report(ok:true,text:summary,tested:true)
             case .failure(let issue):
                 m.textReports[text]=App.Report(ok:false,text:"\(times.count+1)/\(samples.count) · "+issue.localizedDescription,tested:true)
