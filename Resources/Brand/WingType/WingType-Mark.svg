@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="wingSilver" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#D4DDD1"/>
+    </linearGradient>
+    <linearGradient id="caretLime" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E4FF8E"/>
+      <stop offset="50%" stop-color="#C7F25A"/>
+      <stop offset="100%" stop-color="#76DA40"/>
+    </linearGradient>
+  </defs>
+  <g transform="scale(0.31068)">
+    <path d="M 134 282 C 166 282, 186 302, 200 344 L 252 496 L 302 368 C 314 334, 332 320, 356 320 C 380 320, 398 334, 410 368 L 460 496 L 522 296 C 536 250, 564 224, 602 218 L 540 444 C 510 548, 484 586, 446 586 C 412 586, 392 556, 376 508 L 356 448 L 336 508 C 320 556, 300 586, 266 586 C 228 586, 202 548, 172 452 L 134 282 Z" fill="url(#wingSilver)"/>
+    <rect x="634" y="242" width="48" height="344" rx="24" fill="url(#caretLime)"/>
+  </g>
+</svg>

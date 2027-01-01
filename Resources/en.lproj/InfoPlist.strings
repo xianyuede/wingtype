@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "WingType records when you dictate or test your microphone. Cloud recognition sends audio to your selected provider.";
+"NSSpeechRecognitionUsageDescription" = "Apple speech recognition processes Chinese dictation on this Mac.";

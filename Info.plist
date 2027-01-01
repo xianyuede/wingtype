@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>studio.xianyue.wingtype</string>
+<key>CFBundleExecutable</key><string>WingType</string>
+<key>CFBundleDisplayName</key><string>WingType</string>
+<key>CFBundleName</key><string>WingType</string>
+<key>CFBundleIconFile</key><string>WingType</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.7.32</string>
+<key>CFBundleVersion</key><string>41</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSMicrophoneUsageDescription</key><string>按下听写键或点击试录时采集声音。选择云端模型后，音频会发送给对应的服务商。</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>选用系统听写后，只使用本机的中文语音识别。</string>
+</dict></plist>

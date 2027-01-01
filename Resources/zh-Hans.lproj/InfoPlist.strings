@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "按下听写键或点击试录时采集声音。选择云端模型后，音频会发送给对应的服务商。";
+"NSSpeechRecognitionUsageDescription" = "选用系统听写后，只使用本机的中文语音识别。";
