@@ -23,7 +23,7 @@
 
 <br />
 
-<img src="docs/preview.jpg" alt="WingType 主界面预览：快速与 AI 润色双模式切换，实测总耗时 510 ms（其中 AI 润色 235 ms）" width="780" />
+<img src="docs/preview.png" alt="WingType 主界面预览：快速与 AI 润色双模式切换，实测总耗时 510 ms（其中 AI 润色 235 ms）" width="780" />
 
 </div>
 
